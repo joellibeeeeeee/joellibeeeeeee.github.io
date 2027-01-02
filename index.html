@@ -33,7 +33,12 @@
         <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> UI/UX designer &amp; creator</p>
         <h1 id="hero-title">Making digital feel <span class="highlight">human.</span></h1>
         <p class="hero-copy">Hi, I’m Joan — a BSIT student who loves turning thoughtful ideas into clear, useful, and delightful digital experiences.</p>
-        <a class="text-link" href="#work">Take a look around <span class="arrow" aria-hidden="true">↓</span></a>
+        <div class="hero-actions">
+          <a class="hero-button" href="#work">Take a look around <span aria-hidden="true">↓</span></a>
+          <a class="hero-button" href="documents/Joan-Bernal-CV.pdf" download>
+            Download CV <span aria-hidden="true">↓</span>
+          </a>
+        </div>
       </div>
       <div class="hero-art" aria-hidden="true">
         <span class="orbit"></span>
@@ -327,9 +332,6 @@
           <p class="section-kicker">Tools of the trade</p>
           <h2 id="skills-title">My toolkit<span aria-hidden="true">.</span></h2>
         </div>
-        <a class="contact-button cv-button" href="documents/Joan-Bernal-CV.pdf" download>
-          Download CV <span aria-hidden="true">↓</span>
-        </a>
       </div>
       <div class="skills-grid">
         <section class="skill-group" aria-labelledby="design-skills">
@@ -422,6 +424,34 @@
     let activePreviewItems = [];
     let activePreviewIndex = 0;
 
+    const slideImage = (image, src, direction) => {
+      if (new URL(src, window.location.href).href === image.src) return;
+
+      const outgoing = image.cloneNode();
+      outgoing.classList.add("carousel-outgoing");
+      outgoing.alt = "";
+      outgoing.removeAttribute("role");
+      outgoing.removeAttribute("tabindex");
+      outgoing.removeAttribute("aria-haspopup");
+
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        image.parentElement.append(outgoing);
+        const offset = direction > 0 ? 1 : -1;
+        const timing = { duration: 480, easing: "cubic-bezier(.22,.61,.36,1)" };
+        const outgoingAnimation = outgoing.animate(
+          [{ transform: "translateX(0)" }, { transform: `translateX(${-offset * 100}%)` }],
+          timing
+        );
+        image.animate(
+          [{ transform: `translateX(${offset * 100}%)` }, { transform: "translateX(0)" }],
+          timing
+        );
+        outgoingAnimation.finished.then(() => outgoing.remove(), () => outgoing.remove());
+      }
+
+      image.src = src;
+    };
+
     const getPreviewItems = () => {
       const items = [];
       projects.forEach((project) => {
@@ -450,9 +480,10 @@
     };
 
     const showPreviewItem = (index) => {
+      const direction = index >= activePreviewIndex ? 1 : -1;
       activePreviewIndex = (index + activePreviewItems.length) % activePreviewItems.length;
       const item = activePreviewItems[activePreviewIndex];
-      previewImage.src = item.src;
+      slideImage(previewImage, item.src, direction);
       previewImage.alt = item.alt;
       previewTitle.textContent = item.title;
       previewCount.textContent = `${activePreviewIndex + 1} / ${activePreviewItems.length}`;
@@ -509,18 +540,27 @@
       const image = gallery.querySelector("img");
       const count = gallery.querySelector(".gallery-count");
       const total = Number(gallery.dataset.total);
-      let current = 1;
+      let current = Number(gallery.dataset.current || 1);
+      gallery.dataset.current = String(current);
+
+      const showSlide = (direction) => {
+        current = ((current - 1 + direction + total) % total) + 1;
+        gallery.dataset.current = String(current);
+        slideImage(image, `images/${gallery.dataset.gallery}_${current}.${gallery.dataset.extension}`, direction);
+        image.alt = `${gallery.dataset.title} project image ${current} of ${total}`;
+        count.textContent = `${current} / ${total}`;
+      };
 
       gallery.querySelectorAll("[data-direction]").forEach((button) => {
-        button.addEventListener("click", () => {
-          const direction = Number(button.dataset.direction);
-          current = ((current - 1 + direction + total) % total) + 1;
-          gallery.dataset.current = String(current);
-          image.src = `images/${gallery.dataset.gallery}_${current}.${gallery.dataset.extension}`;
-          image.alt = `${gallery.dataset.title} project image ${current} of ${total}`;
-          count.textContent = `${current} / ${total}`;
-        });
+        button.addEventListener("click", () => showSlide(Number(button.dataset.direction)));
       });
+
+      if (total > 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        window.setInterval(() => {
+          if (document.hidden || imagePreview.open || gallery.matches(":hover") || gallery.contains(document.activeElement)) return;
+          showSlide(1);
+        }, 3500);
+      }
     });
 
     filters.forEach((button) => {
@@ -539,6 +579,23 @@
     });
 
     document.querySelector("#year").textContent = new Date().getFullYear();
+
+    const revealTargets = document.querySelectorAll(".section-heading, .project, .about-copy, .skill-group, .contact > *");
+    if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        });
+      }, { threshold: 0.12, rootMargin: "0px 0px -24px 0px" });
+
+      document.documentElement.classList.add("scroll-reveal-enabled");
+      revealTargets.forEach((target) => {
+        target.classList.add("scroll-reveal");
+        revealObserver.observe(target);
+      });
+    }
   </script>
 </body>
 </html>
